@@ -87,7 +87,9 @@ def time_calls(fn, iterations: int) -> list[float]:
 
 def main():
     db = SessionLocal()
-    print(f"Seeding {N_REPOS} repos x {RUNS_PER_REPO} runs = {N_REPOS * RUNS_PER_REPO} total workflow_runs...")
+    print(
+        f"Seeding {N_REPOS} repos x {RUNS_PER_REPO} runs = {N_REPOS * RUNS_PER_REPO} total workflow_runs..."
+    )
     repo_ids = seed(db)
     print("Seed complete.\n")
 

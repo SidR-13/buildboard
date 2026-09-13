@@ -6,15 +6,28 @@ from app.services.metrics_service import calculate_health_score, calculate_pass_
 
 
 def _make_repo(db) -> uuid.UUID:
-    repo = Repo(owner="octocat", name="hello-world", full_name=f"octocat/hello-world-{uuid.uuid4()}", webhook_secret="s")
+    repo = Repo(
+        owner="octocat",
+        name="hello-world",
+        full_name=f"octocat/hello-world-{uuid.uuid4()}",
+        webhook_secret="s",
+    )
     db.add(repo)
     db.commit()
     db.refresh(repo)
     return repo.id
 
 
-def _make_run(db, repo_id, *, branch="main", commit_sha="abc123", conclusion="success",
-              duration_seconds=60, completed_at=None):
+def _make_run(
+    db,
+    repo_id,
+    *,
+    branch="main",
+    commit_sha="abc123",
+    conclusion="success",
+    duration_seconds=60,
+    completed_at=None,
+):
     run = WorkflowRun(
         id=uuid.uuid4(),
         repo_id=repo_id,
@@ -34,6 +47,7 @@ def _make_run(db, repo_id, *, branch="main", commit_sha="abc123", conclusion="su
 
 
 # ---- calculate_pass_rate ----
+
 
 def test_pass_rate_with_no_runs_returns_none_not_zero(db):
     repo_id = _make_repo(db)
@@ -69,6 +83,7 @@ def test_pass_rate_only_counts_runs_within_window(db):
 
 # ---- calculate_health_score ----
 
+
 def test_health_score_equals_pass_rate_when_no_duration_slowdown(db):
     repo_id = _make_repo(db)
     for _ in range(8):
@@ -87,13 +102,15 @@ def test_health_score_penalty_caps_at_20_points_even_for_huge_slowdown(db):
     now = datetime.utcnow()
     # Previous 30-60 day window: fast builds.
     for _ in range(5):
-        _make_run(db, repo_id, conclusion="success", duration_seconds=30,
-                   completed_at=now - timedelta(days=45))
+        _make_run(
+            db, repo_id, conclusion="success", duration_seconds=30, completed_at=now - timedelta(days=45)
+        )
     # Current 0-30 day window: same pass rate, but 10x slower - and all successful, so
     # pass rate stays 100% and only the duration trend can move the score.
     for _ in range(5):
-        _make_run(db, repo_id, conclusion="success", duration_seconds=300,
-                   completed_at=now - timedelta(days=1))
+        _make_run(
+            db, repo_id, conclusion="success", duration_seconds=300, completed_at=now - timedelta(days=1)
+        )
 
     result = calculate_health_score(db, repo_id, days=30)
 
@@ -113,11 +130,13 @@ def test_health_score_handles_moderate_uncapped_slowdown(db):
     repo_id = _make_repo(db)
     now = datetime.utcnow()
     for _ in range(5):
-        _make_run(db, repo_id, conclusion="success", duration_seconds=100,
-                   completed_at=now - timedelta(days=45))
+        _make_run(
+            db, repo_id, conclusion="success", duration_seconds=100, completed_at=now - timedelta(days=45)
+        )
     for _ in range(5):
-        _make_run(db, repo_id, conclusion="success", duration_seconds=105,
-                   completed_at=now - timedelta(days=1))
+        _make_run(
+            db, repo_id, conclusion="success", duration_seconds=105, completed_at=now - timedelta(days=1)
+        )
 
     result = calculate_health_score(db, repo_id, days=30)
 
@@ -129,13 +148,18 @@ def test_health_score_never_goes_negative(db):
     repo_id = _make_repo(db)
     now = datetime.utcnow()
     for _ in range(10):
-        _make_run(db, repo_id, conclusion="success", duration_seconds=30,
-                   completed_at=now - timedelta(days=45))
+        _make_run(
+            db, repo_id, conclusion="success", duration_seconds=30, completed_at=now - timedelta(days=45)
+        )
     # Low pass rate AND a slowdown - penalty could in principle push score below 0.
     for _ in range(1):
-        _make_run(db, repo_id, conclusion="success", duration_seconds=300, completed_at=now - timedelta(days=1))
+        _make_run(
+            db, repo_id, conclusion="success", duration_seconds=300, completed_at=now - timedelta(days=1)
+        )
     for _ in range(9):
-        _make_run(db, repo_id, conclusion="failure", duration_seconds=300, completed_at=now - timedelta(days=1))
+        _make_run(
+            db, repo_id, conclusion="failure", duration_seconds=300, completed_at=now - timedelta(days=1)
+        )
 
     result = calculate_health_score(db, repo_id, days=30)
 
@@ -143,6 +167,7 @@ def test_health_score_never_goes_negative(db):
 
 
 # ---- detect_flaky_builds ----
+
 
 def test_flags_same_commit_with_both_success_and_failure(db):
     repo_id = _make_repo(db)
