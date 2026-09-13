@@ -42,7 +42,7 @@ def calculate_pass_rate(db: Session, repo_id: UUID, days: int = 30) -> dict:
 def _average_duration_between(db: Session, repo_id: UUID, start: datetime, end: datetime) -> float | None:
     # Successes only. Failure durations are bimodal - seconds for a syntax error, many minutes
     # for a flaky integration test - so mixing them in would not describe a typical build.
-    return (
+    avg = (
         db.query(func.avg(WorkflowRun.duration_seconds))
         .filter(
             WorkflowRun.repo_id == repo_id,
@@ -52,6 +52,12 @@ def _average_duration_between(db: Session, repo_id: UUID, start: datetime, end: 
         )
         .scalar()
     )
+    # psycopg2 returns AVG() over an integer column as decimal.Decimal, not float, despite the
+    # type hint above - left uncast, a Decimal reaching the pass_rate - duration_penalty
+    # subtraction below raises TypeError. Only triggers when the slowdown is under the 20-point
+    # cap (an uncapped slowdown returns the float literal 20.0 instead), so it's easy to miss
+    # with hand-picked test values and only surfaces under realistic, randomized data.
+    return float(avg) if avg is not None else None
 
 
 def calculate_health_score(db: Session, repo_id: UUID, days: int = 30) -> dict:
