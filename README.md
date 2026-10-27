@@ -286,12 +286,27 @@ This is a solid single-service vertical slice, built and operated by one
 person — it is not what a team-run version of this would look like. Listed
 roughly in the order each would actually bite:
 
-**No automated tests.** Every feature in this README was verified by hand
-against real webhook data — real verification, but not repeatable, and it
-doesn't gate anything in CI. A team-run version needs `pytest` coverage on
-the metrics math (health score, flaky detection) and the webhook
-signature/idempotency logic at minimum, wired into the GitHub Actions
-workflow as a check the image has to pass before it's even built.
+**Tests exist but don't gate the pipeline.** A `pytest` suite (17 tests)
+covers the metrics math (health score, flaky detection) and webhook
+signature verification, but nothing in the GitHub Actions workflow runs it,
+so a failing test can't stop a deploy. The webhook handler's end-to-end
+behavior (one row per run, stale-delivery handling, WebSocket broadcast,
+failure analysis) was verified by replaying signed webhooks against a
+running instance, not by automated tests. A team-run version wires the
+suite into CI as a check the image has to pass before it's even built, and
+adds handler-level tests.
+
+**Failure analysis can read the wrong job's logs.** `fetch_run_logs` joins
+the log files of every job in a run and keeps the last 50 lines. In a
+workflow with several jobs, those lines can come from a job that passed, so
+Claude is asked to explain a failure it was never shown — it correctly
+reports that the logs look healthy, which isn't useful. Found by replaying
+real failed runs from public repos (Flask's multi-job test workflow);
+the single-job workflows this was built against never showed it. The fix is
+to ask GitHub's jobs API which job failed and fetch only that job's log.
+The same code path also has no handling for logs the token can't read — a
+private repo outside the token's scope returns a 404, the background task
+dies, and the dashboard just shows "Analysis not available yet".
 
 **No authentication.** Every endpoint and the dashboard are open to
 anyone with the URL. `JWT_SECRET` is already sitting in the env file —
