@@ -1,0 +1,17 @@
+# Separate from cert-expiry.yml on purpose: GitHub can disable a scheduled
+# workflow in a quiet public repo, and a disabled workflow ignores pushes too.
+# Every deploy starts with a push, so this also covers deploys.
+name: Certificate expiry (on push)
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_cert_expiry.py buildboard-siddhesh.duckdns.org --min-days 21
