@@ -21,13 +21,19 @@ certificate, so the outage went unnoticed or unreported until then.
 
 ## Root cause
 
-Automatic renewal was not running. The certificate issued on 7 September was
-never renewed. The setup notes recorded renewal as "already scheduled", with no
-step that enabled `certbot-renew.timer` and no check that it was active. The
-most likely explanation is that the timer was never enabled. Its state before
-the fix was not recorded here, so this is an inference.
+`certbot-renew.timer` was never enabled, so automatic renewal never ran.
 
-Port 80 was open, and the deploy script does not touch the TLS settings.
+Evidence, from the server before the timer was enabled:
+
+- `systemctl list-unit-files` showed `certbot-renew.timer` as `disabled disabled`
+  (its state and its vendor preset).
+- `systemctl is-enabled certbot-renew.timer` printed `disabled`.
+- The certificate was valid from 7 September to 6 December with no renewal in
+  between.
+
+The setup notes recorded renewal as "already scheduled", but had no step that
+enabled the timer and no check that it was active. Port 80 was open, and the
+deploy script does not touch the TLS settings.
 
 ## Fix
 
@@ -56,4 +62,9 @@ activity.
 
 ## Open items
 
-- A quiet repository leaves no automatic check once the schedule is disabled.
+GitHub disables the daily schedule after 60 days without repository activity,
+and with no pushes nothing then checks the certificate. Two ways to cover this,
+neither set up yet:
+
+- A calendar reminder in early March 2027 to check the site.
+- A certificate monitor outside GitHub.
