@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 .git/
 .pytest_cache/
+# deploy test after repository swap
